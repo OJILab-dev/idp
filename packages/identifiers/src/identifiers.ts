@@ -1,6 +1,19 @@
 // Formats of the identifiers and random values fixed by docs/design/cross-language-contract.md.
 import { InvalidBase64urlError, base64urlDecode, base64urlEncode } from "@idp/base64url";
 
+/** The longest display name or group name, in Unicode code points (docs/design/idpctl.md). */
+export const MAX_NAME_LENGTH = 64;
+
+// Control, format, surrogate, private-use, and unassigned code points (\p{C}) and line or paragraph separators
+// would let a name render differently from what was stored, or break a terminal line in idpctl.
+const NAME_FORBIDDEN = /[\p{C}\p{Zl}\p{Zp}]/u;
+
+/** Checks printable NFC text of 1 to 64 code points without surrounding whitespace. */
+export function isDisplayName(value: string): boolean {
+  return value !== "" && value.trim() === value && [...value].length <= MAX_NAME_LENGTH &&
+    !NAME_FORBIDDEN.test(value) && value.normalize("NFC") === value;
+}
+
 const RANDOM_TOKEN_BYTES = 32;
 
 // 32 bytes are 256 bits, which unpadded base64url writes in 43 characters.

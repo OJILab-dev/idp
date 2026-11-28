@@ -92,7 +92,7 @@ CLI のサブコマンドは操作名をそのまま使う（`idpctl client_crea
 
 ユーザー、グループ、client の名前は、次のように扱う。
 
-- 名前（`users.name`、`groups.name`、`clients.name`）の形式は共有コアの入力の検証で確かめる。1〜64 文字（Unicode のコードポイントで数える）で、Unicode の NFC であり、前後に空白を持たず、制御文字、書式文字などの一般カテゴリ C の文字と、行と段落の区切り文字を含まない。NFC に揃えるのは、見た目が同じ 2 つの書き方を同じ名前として扱い、グループ名の一意性を書き方の違いで迂回させないため。制御文字と区切り文字を除くのは、`idpctl` の表示で行を壊したり、保存した値と違って見えたりしないようにするため。
+- 名前（`users.name`、`groups.name`、`clients.name`）の形式は `@idp/identifiers` の `isDisplayName` と `MAX_NAME_LENGTH` で定め、管理用の Worker の入力のスキーマもこの判定を使う。1〜64 文字（Unicode のコードポイントで数える）で、Unicode の NFC であり、前後に空白を持たず、制御文字、書式文字などの一般カテゴリ C の文字と、行と段落の区切り文字を含まない。NFC に揃えるのは、見た目が同じ 2 つの書き方を同じ名前として扱い、グループ名の一意性を書き方の違いで迂回させないため。制御文字と区切り文字を除くのは、`idpctl` の表示で行を壊したり、保存した値と違って見えたりしないようにするため。
 - グループ名の一意性は、同じバッチの条件で確かめ、ほかのグループが持つ名前への `group_create` と `group_rename` は `already-exists` にする。
 
 - `user_rename` は表示名（`users.name`）を、`group_rename` はグループ名（`groups.name`）を、`client_rename` は client の表示名（`clients.name`）を変える。ID は変わらないので、`sub`、client ID、所属、grant はそのまま残る。変更前と変更後の名前は `detail_json` に残さない。監査ログは削除しないので、名前を残すと、表示名を中立にしても旧名が消えないため（[データモデル](data-model.md)の監査ログを参照）。
