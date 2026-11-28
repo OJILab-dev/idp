@@ -14,6 +14,8 @@ export type Env = {
    * Only the exact string `true` enables it; unset or any other value means disabled (fail-closed).
    */
   readonly RS256_ENABLED?: string;
+  /** Only `true` enables invitation creation; unset or malformed values disable it. */
+  readonly INVITATIONS_ENABLED?: string;
   /** The issuer URL, the same value as the IdP Worker's; enrollment links are built from it. */
   readonly ISSUER?: string;
   /** The admin hostname, the only host this Worker answers on. */
@@ -33,6 +35,7 @@ export type AdminConfig = {
   readonly db: D1Database;
   /** Whether a client may be registered or switched to RS256 ID tokens. */
   readonly rs256Enabled: boolean;
+  readonly invitationsEnabled: boolean;
   readonly issuer: Issuer;
   readonly adminHost: string;
   readonly hostingMode: HostingMode;
@@ -167,6 +170,7 @@ export async function parseAdminConfig(env: Env): Promise<AdminConfig> {
     // Not fatal when unset or malformed: it only refuses RS256, which is the safe answer. The IdP Worker refuses
     // `true` without an RSA key, and the deploy checks that discovery advertises RS256 exactly when this is `true`.
     rs256Enabled: env.RS256_ENABLED === "true",
+    invitationsEnabled: env.INVITATIONS_ENABLED === "true",
     issuer,
     adminHost,
     hostingMode,

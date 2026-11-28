@@ -159,7 +159,7 @@ test_custom_domain_ci_deploy() {
   # Both builds before any change; migrations, then the IdP Worker, then the admin Worker (deployment.md).
   assert_equal "custom_domain CI: builds, migrations, IdP Worker, admin Worker" "$(expected_changes "${tree}")" "$(changes_of "${tree}")"
   assert_equal "custom_domain CI: the IdP Worker's build environment" \
-    "IDP_ADMIN_HOST=admin.id.example.com|IDP_ADMIN_RATE_LIMIT_NAMESPACE_ID=1002|IDP_ADMIN_SIGNING_KEYS=[{\"keyid\":\"${P384_KEYID}\",\"name\":\"alice\",\"public_key\":\"${P384_SPKI}\"}]|IDP_D1_DATABASE_ID=${D1_ID}|IDP_HOSTING_MODE=custom_domain|IDP_ISSUER=https://id.example.com|IDP_RATE_LIMIT_NAMESPACE_ID=1001|IDP_RS256_ENABLED=false" \
+    "IDP_ADMIN_HOST=admin.id.example.com|IDP_ADMIN_RATE_LIMIT_NAMESPACE_ID=1002|IDP_ADMIN_SIGNING_KEYS=[{\"keyid\":\"${P384_KEYID}\",\"name\":\"alice\",\"public_key\":\"${P384_SPKI}\"}]|IDP_D1_DATABASE_ID=${D1_ID}|IDP_HOSTING_MODE=custom_domain|IDP_INVITATIONS_ENABLED=true|IDP_ISSUER=https://id.example.com|IDP_RATE_LIMIT_NAMESPACE_ID=1001|IDP_RS256_ENABLED=false" \
     "$(tr '\n' '|' <"${tree}/stub/build_env_worker" | sed 's/|$//')"
   assert_equal "custom_domain CI: both builds get the same environment" "$(cat "${tree}/stub/build_env_worker")" \
     "$(cat "${tree}/stub/build_env_admin-worker")"
@@ -233,6 +233,35 @@ test_rs256_check() {
   assert_equal "a string rs256_enabled stops" "1" "$(status_of "${tree}")"
   assert_equal "a string rs256_enabled changes nothing" "" "$(changes_of "${tree}")"
   rm -rf "${tree}"
+}
+
+test_invitations_setting() {
+  local tree value worker
+  # An omitted value is resolved once, and both builds always receive the same explicit boolean.
+  for value in absent true false; do
+    tree="$(make_tree custom_domain)"
+    if [[ "${value}" != "absent" ]]; then
+      jq --argjson value "${value}" '.invitations_enabled = $value' "${tree}/deployments/test.tfvars.json" >"${tree}/config"
+      mv "${tree}/config" "${tree}/deployments/test.tfvars.json"
+    fi
+    run_ci "${tree}" deploy.sh --ci test
+    assert_equal "invitations_enabled ${value} deploys" "0" "$(status_of "${tree}")"
+    [[ "${value}" != "absent" ]] || value=true
+    for worker in worker admin-worker; do
+      assert_equal "invitations_enabled ${value} reaches ${worker}" "IDP_INVITATIONS_ENABLED=${value}" \
+        "$(grep '^IDP_INVITATIONS_ENABLED=' "${tree}/stub/build_env_${worker}")"
+    done
+    rm -rf "${tree}"
+  done
+  for value in '"false"' 0 1 null '[]' '{}'; do
+    tree="$(make_tree custom_domain)"
+    jq --argjson value "${value}" '.invitations_enabled = $value' "${tree}/deployments/test.tfvars.json" >"${tree}/config"
+    mv "${tree}/config" "${tree}/deployments/test.tfvars.json"
+    run_ci "${tree}" deploy.sh --ci test
+    assert_equal "invitations_enabled ${value} stops" "1" "$(status_of "${tree}")"
+    assert_equal "invitations_enabled ${value} changes nothing" "" "$(changes_of "${tree}")"
+    rm -rf "${tree}"
+  done
 }
 
 test_admin_gate_check() {
@@ -498,6 +527,7 @@ test_custom_domain_ci_deploy
 test_workers_dev_ci_deploy
 test_plain_http_checks
 test_rs256_check
+test_invitations_setting
 test_admin_gate_check
 test_workers_dev_setting_check
 test_new_routes_are_waited_for

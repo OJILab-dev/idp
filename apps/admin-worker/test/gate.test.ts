@@ -3,6 +3,7 @@
 // Worker). Every refused request is checked to leave D1 untouched: no nonce and no audit row (hosting-modes.md 3.6).
 import { describe, expect, it } from "vitest";
 import type { Env } from "../src/index.js";
+import { parseAdminConfig } from "../src/config.js";
 import { ADMIN_BODY_LIMIT_BYTES } from "../src/gate.js";
 import { ADMIN_HOST, CLIENT_IP, auditRows, buildRequest, call, expectProblem, idempotent, keys, newKey, nonceCount, send, useFixture, type Fixture } from "./fixture.js";
 import { generateTestAdminKey, signingKeysJson } from "./signer.js";
@@ -189,6 +190,20 @@ describe("the nonce store", () => {
 });
 
 describe("the configuration (fail-closed)", () => {
+  it.each([
+    [undefined, false],
+    ["false", false],
+    ["true", true],
+    ["TRUE", false],
+    ["1", false],
+    ["", false],
+  ] as const)("parses INVITATIONS_ENABLED %s as %s without refusing cleanup operations", async (setting, expected) => {
+    const base = (({ INVITATIONS_ENABLED: _, ...rest }) => rest)(f().env());
+    const env: Env = setting === undefined ? base : { ...base, INVITATIONS_ENABLED: setting };
+    expect((await parseAdminConfig(env)).invitationsEnabled).toBe(expected);
+    expect((await call(f(), "GET", "/v1/users", { env })).status).toBe(200);
+  });
+
   function root(): Record<string, string> {
     return { keyid: keys().root.keyid, name: "root", public_key: keys().root.publicKey };
   }

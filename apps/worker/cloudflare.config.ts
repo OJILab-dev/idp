@@ -19,6 +19,8 @@ export type DeployEnv = {
   readonly IDP_RATE_LIMIT_NAMESPACE_ID?: string | undefined;
   /** rs256_enabled of the deployment settings file, `true` or `false` (docs/design/tokens.md, "署名鍵"). */
   readonly IDP_RS256_ENABLED?: string | undefined;
+  /** Resolved invitations_enabled of the deployment file; the deploy script owns the default. */
+  readonly IDP_INVITATIONS_ENABLED?: string | undefined;
 };
 
 const D1_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -49,7 +51,7 @@ export const RATE_LIMIT = { period: 10, limit: 10 } as const;
  * @throws {InvalidIssuerError} IDP_ISSUER is unset or not exactly `https://<host>`.
  * @throws {Error} IDP_D1_DATABASE_ID is unset or not a D1 database UUID.
  * @throws {Error} IDP_RATE_LIMIT_NAMESPACE_ID is unset or not a positive integer.
- * @throws {Error} IDP_RS256_ENABLED is neither `true` nor `false`.
+ * @throws {Error} IDP_RS256_ENABLED or IDP_INVITATIONS_ENABLED is neither `true` nor `false`.
  */
 export function workerConfig(env: DeployEnv): CloudflareWorkerConfig {
   const mode = parseHostingMode(env.IDP_HOSTING_MODE);
@@ -62,6 +64,8 @@ export function workerConfig(env: DeployEnv): CloudflareWorkerConfig {
   const namespace = env.IDP_RATE_LIMIT_NAMESPACE_ID;
   if (namespace === undefined || !NAMESPACE_ID.test(namespace)) throw new Error("IDP_RATE_LIMIT_NAMESPACE_ID is not a positive integer");
   // No default: whether RS256 is offered is the operator's explicit choice, written in the deployment file.
+  const invitations = env.IDP_INVITATIONS_ENABLED;
+  if (invitations !== "true" && invitations !== "false") throw new Error("IDP_INVITATIONS_ENABLED must be true or false");
   const rs256 = env.IDP_RS256_ENABLED;
   if (rs256 !== "true" && rs256 !== "false") throw new Error("IDP_RS256_ENABLED must be true or false");
   return {
@@ -96,6 +100,7 @@ export function workerConfig(env: DeployEnv): CloudflareWorkerConfig {
       HOSTING_MODE: bindings.text(mode),
       // The source of truth for RS256: `true` makes the Worker require the RSA key Secret, `false` ignores it.
       RS256_ENABLED: bindings.text(rs256),
+      INVITATIONS_ENABLED: bindings.text(invitations),
       // The Worker refuses every request without it: the audit rows of the user's own passkey operations need it.
       CF_VERSION_METADATA: bindings.versionMetadata(),
       // The Worker refuses every request without it (docs/design/free-tier.md).

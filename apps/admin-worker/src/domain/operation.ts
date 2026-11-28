@@ -82,6 +82,8 @@ export type AdminContext = {
    * when the setting is unset or malformed (fail-closed, docs/design/idpctl.md).
    */
   readonly rs256Enabled: boolean;
+  /** Only an explicit true deployment setting permits invitation creation. */
+  readonly invitationsEnabled: boolean;
   /** The issuer, from which enrollment links are built. */
   readonly issuer: Issuer;
   /**

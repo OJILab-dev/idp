@@ -169,6 +169,7 @@ async function handle(c: Context<AppEnv>, route: Route): Promise<Response> {
     writerVersion: config.writerVersion,
     now: () => now,
     rs256Enabled: config.rs256Enabled,
+    invitationsEnabled: config.invitationsEnabled,
     issuer: config.issuer,
     onFailureAuditError: (error) => log({ ...line, operation: operation.name, failure_audit_error: describe(error) }),
   };

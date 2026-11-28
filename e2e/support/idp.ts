@@ -74,6 +74,7 @@ export async function startIdp(certificate: TestCertificate): Promise<LocalIdp> 
     IDP_RATE_LIMIT_NAMESPACE_ID: "1",
     // The local IdP has only the Ed25519 key.
     IDP_RS256_ENABLED: "false",
+    IDP_INVITATIONS_ENABLED: "true",
   });
   const signingKey = JSON.stringify(await generateEd25519Jwk());
   const adminKey = await generateTestAdminKey();
@@ -85,6 +86,7 @@ export async function startIdp(certificate: TestCertificate): Promise<LocalIdp> 
     IDP_ADMIN_RATE_LIMIT_NAMESPACE_ID: "2",
     IDP_ADMIN_SIGNING_KEYS: signingKeysJson([["e2e-admin", adminKey]]),
     IDP_RS256_ENABLED: "false",
+    IDP_INVITATIONS_ENABLED: "true",
   });
   const mf = new Miniflare({
     host: "127.0.0.1",

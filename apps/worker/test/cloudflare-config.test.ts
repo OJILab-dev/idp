@@ -9,6 +9,7 @@ const DEPLOY = {
   IDP_D1_DATABASE_ID: D1_ID,
   IDP_RATE_LIMIT_NAMESPACE_ID: "1001",
   IDP_RS256_ENABLED: "false",
+  IDP_INVITATIONS_ENABLED: "true",
 } as const;
 
 describe("cloudflare.config.ts", () => {
@@ -51,7 +52,16 @@ describe("cloudflare.config.ts", () => {
     expect(JSON.stringify(worker)).not.toMatch(/SIGNING_KEY/);
   });
 
+  it.each(["true", "false"])("binds INVITATIONS_ENABLED %s explicitly", (value) => {
+    expect(workerConfig({ ...DEPLOY, IDP_INVITATIONS_ENABLED: value }).env).toMatchObject({
+      INVITATIONS_ENABLED: { type: "text", value },
+    });
+  });
+
   it.each([
+    ["no invitations setting", { ...DEPLOY, IDP_INVITATIONS_ENABLED: undefined }],
+    ["an invalid invitations setting", { ...DEPLOY, IDP_INVITATIONS_ENABLED: "1" }],
+    ["an empty invitations setting", { ...DEPLOY, IDP_INVITATIONS_ENABLED: "" }],
     // No default mode: a missing one must not silently pick where the issuer lives (hosting-modes.md 1.1).
     ["no hosting mode", { ...DEPLOY, IDP_HOSTING_MODE: undefined }],
     // The parsers' own branches are tested in the core (hosting.test.ts, issuer.test.ts); one row each proves the wiring.

@@ -14,6 +14,7 @@ const DEPLOY = {
   IDP_ADMIN_RATE_LIMIT_NAMESPACE_ID: "1002",
   IDP_ADMIN_SIGNING_KEYS: KEYS,
   IDP_RS256_ENABLED: "false",
+  IDP_INVITATIONS_ENABLED: "true",
 } as const;
 
 describe("the admin Worker's cloudflare.config.ts", () => {
@@ -49,7 +50,16 @@ describe("the admin Worker's cloudflare.config.ts", () => {
     expect(adminWorkerConfig(DEPLOY).env).toMatchObject({ RATE_LIMITER: { type: "rate-limit", namespace: "1002" } });
   });
 
+  it.each(["true", "false"])("binds INVITATIONS_ENABLED %s explicitly", (value) => {
+    expect(adminWorkerConfig({ ...DEPLOY, IDP_INVITATIONS_ENABLED: value }).env).toMatchObject({
+      INVITATIONS_ENABLED: { type: "text", value },
+    });
+  });
+
   it.each([
+    ["no invitations setting", { ...DEPLOY, IDP_INVITATIONS_ENABLED: undefined }],
+    ["an invalid invitations setting", { ...DEPLOY, IDP_INVITATIONS_ENABLED: "1" }],
+    ["an empty invitations setting", { ...DEPLOY, IDP_INVITATIONS_ENABLED: "" }],
     // The parsers' own branches are tested in the core (hosting.test.ts, issuer.test.ts); these rows prove the wiring.
     ["no hosting mode", { ...DEPLOY, IDP_HOSTING_MODE: undefined }],
     ["the custom_domain mode with a workers.dev admin host", { ...DEPLOY, IDP_ADMIN_HOST: "idp-admin.team.workers.dev" }],

@@ -49,6 +49,7 @@ export function useHarness(): () => Harness {
         writerVersion: "admin-worker@test",
         now: () => state.clock,
         rs256Enabled: state.rs256Enabled,
+        invitationsEnabled: true,
         issuer: parseIssuer("https://idp.example.com"),
         onFailureAuditError: (error) => state.failureAuditErrors.push(error),
       }),

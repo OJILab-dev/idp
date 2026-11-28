@@ -208,6 +208,7 @@ main() {
   local admin_namespace
   local signing_keys
   local rs256_enabled
+  local invitations_enabled
   config="$(deployment_config_path "${deployment}")"
   mode="$(hosting_mode "${config}")"
   # The only way to the hosts: workers_dev derives them from workers_dev_subdomain (hosting-modes.md 1.3).
@@ -220,6 +221,9 @@ main() {
   check_admin_signing_keys "${config}"
   signing_keys="$(jq -c '.admin_signing_keys' "${config}")"
   rs256_enabled="$(config_boolean "${config}" rs256_enabled)"
+  # Resolve the default here only. jq's // would turn an explicit false into true.
+  invitations_enabled="$(jq -r 'if has("invitations_enabled") then .invitations_enabled else true end | if type == "boolean" then . else error("invitations_enabled must be a boolean") end' "${config}")" ||
+    fail "invitations_enabled must be a JSON boolean when present"
 
   if [[ "${ci}" == "true" ]]; then
     # The value is checked by name only: printenv's output is discarded, so xtrace never shows the token.
@@ -261,6 +265,7 @@ main() {
   export IDP_ADMIN_RATE_LIMIT_NAMESPACE_ID="${admin_namespace}"
   export IDP_ADMIN_SIGNING_KEYS="${signing_keys}"
   export IDP_RS256_ENABLED="${rs256_enabled}"
+  export IDP_INVITATIONS_ENABLED="${invitations_enabled}"
 
   # Ignored, so the clean-checkout check cannot see it: an earlier build's output must not be what gets deployed.
   rm -rf "${IDP_REPO_ROOT}/apps/worker/.cloudflare" "${IDP_REPO_ROOT}/apps/admin-worker/.cloudflare"

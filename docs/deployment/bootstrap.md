@@ -41,7 +41,7 @@
 
 - 段階 1〜4 は、最初の CI のデプロイより前なので、運用者の手元で実行する。実行するのは運用者か、運用者がすでに認証した `cf` と `op` のセッションの下のエージェントで、どちらでもリポジトリの同じスクリプトと Terraform の設定を使う（[AGENT.md](../../AGENT.md) 参照）。
 - `cf` のスクリプトは、運用者が `cf auth login` で認証したセッションを使う。このセッションは複数のアカウントにまたがりうるので、スクリプトは `cf` を呼ぶたびに入力のアカウント ID を明示し、変更の前に対象のアカウントを確かめる（[デプロイと設定](../design/deployment.md)の直書きの禁止を参照）。
-- スクリプトと Terraform は、デプロイの設定ファイル（`deployments/<デプロイの名前>.tfvars.json`）と、1Password から受け取るアカウント ID だけを入力にする。入力が欠けていれば、何もせずに止まる。
+- スクリプトと Terraform は、デプロイの設定ファイル（`deployments/<デプロイの名前>.tfvars.json`）と、1Password から受け取るアカウント ID だけを入力にする。必須の入力が欠けていれば、何もせずに止まる。
 - 手元の Terraform は、Terraform 用の API トークンと state の R2 の認証情報を、1Password の Vault のアイテムから `op` で実行時にプロセスの環境変数として受け取る。値をファイルやコマンドラインに書かない。CI 用の 1Password Environment とは別に、人が使う認証情報として Vault に置く（[1Password Environments と GitHub Actions](secret.md)の Vault と Environment の境界を参照）。
 - 段階 5 以降の Terraform の apply、マイグレーション、デプロイは、すべて CI で行い、手元からは行わない。
 
@@ -86,6 +86,8 @@
 | 廃止した入力（`admin_allowlist`、`admin_client_certificates`、`zone_singletons_owner`） | 禁止 | 禁止 |
 
 設定ファイルのひな形は、カスタムドメインのモードが `deployments/verification.tfvars.json.example`、`workers.dev` のモードが `deployments/workers-dev.tfvars.json.example` で、どちらも入力のキーだけを持つ。
+
+招待による自己登録の切り替え `invitations_enabled` は任意で、省略時は `true`（有効）になる。両方のひな形も既存の設定ファイルも、省略したままでよい。無効にする場合は、設定ファイルに `"invitations_enabled": false` を足す。文字列の `"false"` や数値、`null` はデプロイを止める。招待は管理者が作るまで存在しないので、有効でも招待なしに自己登録はできない。この切り替えは両方の Worker に同じ値を渡し、マイグレーションには影響しない。
 
 ### 段階ごとの違い
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateRsaJwk } from "./domain/keys.js";
-import type { Env } from "../src/config.js";
+import { parseWorkerConfig, type Env } from "../src/config.js";
 import { call, useFixture } from "./fixture.js";
 
 describe("fail-closed configuration", () => {
@@ -17,6 +17,8 @@ describe("fail-closed configuration", () => {
     ["an RSA previous key without a current one", (env) => ({ ...env, RS256_ENABLED: "true", SIGNING_KEY_RSA_PREVIOUS: env.SIGNING_KEY_ED25519_CURRENT ?? "" })],
     // RS256 enabled must have a key to sign with, or RS256 clients would be registered that can never get a token.
     ["RS256 enabled without an RSA key", (env) => ({ ...env, RS256_ENABLED: "true" })],
+    ["an invitations setting that is not true or false", (env) => ({ ...env, INVITATIONS_ENABLED: "yes" })],
+    ["an empty invitations setting", (env) => ({ ...env, INVITATIONS_ENABLED: "" })],
     ["an RS256 setting that is not true or false", (env) => ({ ...env, RS256_ENABLED: "yes" })],
     ["the same key in two slots", (env) => ({ ...env, SIGNING_KEY_ED25519_PREVIOUS: env.SIGNING_KEY_ED25519_CURRENT ?? "" })],
     ["no D1 binding", (env) => ({ ...env, DB: undefined as unknown as D1Database })],
@@ -39,6 +41,18 @@ describe("fail-closed configuration", () => {
     }
     // The refusal is remembered for the environment: the second request does not re-parse a different answer.
     expect((await call(f, "POST", "/token", { env })).status).toBe(500);
+  });
+
+  it.each([
+    [undefined, false],
+    ["false", false],
+    ["true", true],
+  ] as const)("parses INVITATIONS_ENABLED %s as %s", async (setting, expected) => {
+    const f = fixture();
+    const base = (({ INVITATIONS_ENABLED: _, ...rest }) => rest)(f.env);
+    const env: Env = setting === undefined ? base : { ...base, INVITATIONS_ENABLED: setting };
+    expect((await parseWorkerConfig(env)).invitationsEnabled).toBe(expected);
+    expect((await call(f, "GET", "/.well-known/openid-configuration", { env })).status).toBe(200);
   });
 
   // The deployment setting decides, not the presence of the Secret: an RSA key left behind is not advertised.

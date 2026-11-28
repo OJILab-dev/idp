@@ -23,6 +23,8 @@ export type Env = {
    * means disabled; any other value refuses every request.
    */
   readonly RS256_ENABLED?: string;
+  /** Unset disables invitations; malformed values refuse every request. The deploy script owns the default. */
+  readonly INVITATIONS_ENABLED?: string;
   /**
    * Worker Secrets, each a private JWK as JSON (docs/design/tokens.md, "署名鍵"). The Ed25519 current is always
    * required; the RSA current is required, and the RSA slots are read at all, only when RS256_ENABLED is `true`.
@@ -44,6 +46,7 @@ export type WorkerConfig = {
   readonly db: Database;
   readonly issuer: Issuer;
   readonly keys: SigningKeySet;
+  readonly invitationsEnabled: boolean;
   /** `idp@<version id>`, written to the audit rows of passkey enrollment, add, and self-revocation. */
   readonly writerVersion: string;
   readonly rateLimiter: RateLimit;
@@ -59,6 +62,12 @@ function parseRs256Enabled(value: string | undefined): boolean {
   if (value === undefined || value === "false") return false;
   if (value === "true") return true;
   throw new InvalidConfigError("RS256_ENABLED must be true or false");
+}
+
+function parseInvitationsEnabled(value: string | undefined): boolean {
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new InvalidConfigError("INVITATIONS_ENABLED must be true or false");
 }
 
 function isD1Binding(value: unknown): value is D1Database {
@@ -80,6 +89,7 @@ function isRateLimitBinding(value: unknown): value is RateLimit {
  * @returns The configuration.
  * @throws {InvalidConfigError} The D1 binding is missing, the Rate Limiting binding is missing, the assets binding is missing,
  *   the issuer is invalid, the hosting mode is missing or does not match the issuer's host,
+ *   INVITATIONS_ENABLED is set to something other than `true` or `false`,
  *   RS256_ENABLED is set to something other than `true` or `false`, RS256_ENABLED is `true` without an RSA current
  *   key, the signing keys are invalid, or the version metadata has no version ID.
  */
@@ -107,6 +117,7 @@ export async function parseWorkerConfig(env: Env): Promise<WorkerConfig> {
     if (!(error instanceof InvalidHostingError)) throw error;
     throw new InvalidConfigError(`HOSTING_MODE does not match ISSUER: ${error.message}`, { cause: error });
   }
+  const invitationsEnabled = parseInvitationsEnabled(env.INVITATIONS_ENABLED);
   const rs256 = parseRs256Enabled(env.RS256_ENABLED);
   let keys: SigningKeySet;
   try {
@@ -125,7 +136,7 @@ export async function parseWorkerConfig(env: Env): Promise<WorkerConfig> {
   // The admin Worker accepts RS256 clients on the same setting, so RS256 enabled without a key to sign with would
   // register clients whose tokens can never be issued; the deployment is refused instead.
   if (rs256 && keys.rsa === undefined) throw new InvalidConfigError("RS256_ENABLED is true but SIGNING_KEY_RSA_CURRENT is not set");
-  return { db: createD1Database(env.DB), issuer, keys, writerVersion: `idp@${versionId}`, rateLimiter: env.RATE_LIMITER, assets: env.ASSETS };
+  return { db: createD1Database(env.DB), issuer, keys, invitationsEnabled, writerVersion: `idp@${versionId}`, rateLimiter: env.RATE_LIMITER, assets: env.ASSETS };
 }
 
 const parsed = new WeakMap<Env, Promise<WorkerConfig>>();

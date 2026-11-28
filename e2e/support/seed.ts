@@ -79,6 +79,7 @@ export function adminFor(d1: D1Database): Admin {
     writerVersion: "admin-worker@e2e",
     now: () => Math.floor(Date.now() / 1000),
     rs256Enabled: false,
+    invitationsEnabled: true,
     issuer: parseIssuer(ISSUER),
     // A lost failure row would hide why a seed step failed.
     onFailureAuditError: (error) => {

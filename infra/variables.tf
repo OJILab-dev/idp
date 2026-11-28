@@ -203,6 +203,13 @@ variable "rs256_enabled" {
   nullable    = false
 }
 
+variable "invitations_enabled" {
+  description = "Whether invitation self-registration is enabled. Optional, default true: no one can register until an administrator creates an invitation, unlike rs256_enabled which directly changes discovery. Terraform does not use it; the deploy resolves the default and passes the value to both Workers."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
 variable "state_bucket_name" {
   description = "Name of the R2 bucket for Terraform state. scripts/bootstrap-state-bucket.sh creates it before the first init."
   type        = string
