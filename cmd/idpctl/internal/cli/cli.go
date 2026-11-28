@@ -156,7 +156,7 @@ func run(ctx context.Context, args []string, opts Options, logger *slog.Logger, 
 		}
 		return usagef("%s: %v", op.name, err)
 	}
-	if len(positional) < op.args || (!op.variadic && len(positional) != op.args) {
+	if len(positional) < op.args || (!op.variadic && len(positional) != op.args) || (op.maxArgs > 0 && len(positional) > op.maxArgs) {
 		return usagef("usage: idpctl %s %s", op.name, op.synopsis)
 	}
 	secret := op.secret(&f)

@@ -1,5 +1,26 @@
 {
   "max_passkeys_per_user": 10,
+  "initiate_login_uri": {
+    "max_length": 2000,
+    "valid": ["https://app.example.com/login", "https://app.example.com/login?tenant=1", "https://app.example.com/login?state=rp"],
+    "invalid": [
+      { "value": "http://app.example.com/login", "reason": "https required" },
+      { "value": "http://127.0.0.1/login", "reason": "no loopback http" },
+      { "value": "com.example.app:/login", "reason": "no custom scheme" },
+      { "value": "https://app.example.com/login#x", "reason": "no fragment" },
+      { "value": "https://user@app.example.com/login", "reason": "no userinfo" },
+      { "value": "https://APP.example.com/login", "reason": "canonical host" },
+      { "value": "https://app.example.com:443/login", "reason": "canonical port" },
+      { "value": "https://app.example.com", "reason": "canonical path" },
+      { "value": "https://localhost/login", "reason": "no localhost" },
+      { "value": "https://app.localhost./login", "reason": "no localhost subdomain" },
+      { "value": "https://app.example.com/*", "reason": "no wildcard" },
+      { "value": "https://app.example.com/login?iss=", "reason": "reserved iss" },
+      { "value": "https://app.example.com/login?login_hint=alice", "reason": "reserved login_hint" },
+      { "value": "https://app.example.com/login?target_link_uri=%2F", "reason": "reserved target_link_uri" },
+      { "value": "https://app.example.com/login?%69ss=x", "reason": "encoded reserved name" }
+    ]
+  },
   "base64url": {
     "valid": [
       { "hex": "", "encoded": "" },

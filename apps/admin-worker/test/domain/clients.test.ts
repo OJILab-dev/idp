@@ -8,9 +8,12 @@ import {
   clientRotateSecret,
   clientSetIdTokenAlg,
   clientSetPostLogoutRedirects,
+  clientSetInitiateLoginUri,
   clientSetRedirects,
   clientsList,
 } from "../../src/domain/clients.js";
+import { clientsListOutput } from "../../src/domain/outputs.js";
+import { vectors } from "../../../../contract/test/vectors.js";
 import { userCreate } from "../../src/domain/users.js";
 import { sha256Base64url } from "@idp/jwk-thumbprint";
 import { isRandomTokenFormat, randomToken } from "@idp/identifiers";
@@ -299,14 +302,63 @@ describe("client_disable and client_enable", () => {
   });
 });
 
+describe("initiate_login_uri", () => {
+  const uri = "https://grafana.example.com/login/start";
+
+  it("registers, replaces, and clears the URI, auditing only changes", async () => {
+    await run(h(), clientCreate, { ...WEB, initiate_login_uri: uri });
+    expect((await auditRows(h()))[0]).toMatchObject({ detail: { initiate_login_uri: uri } });
+    const next = uri + "?tenant=1";
+    const input = { client_id: "grafana", initiate_login_uri: next };
+    await expect(run(h(), clientSetInitiateLoginUri, input, null)).resolves.toMatchObject({ status: 200, body: input });
+    await run(h(), clientSetInitiateLoginUri, input, null);
+    expect(await query(h(), "SELECT initiate_login_uri FROM clients")).toEqual([{ initiate_login_uri: next }]);
+    expect(await auditRows(h())).toHaveLength(2);
+    expect((await auditRows(h()))[1]).toMatchObject({ operation: "client_set_initiate_login_uri", detail: { initiate_login_uri: next } });
+    await run(h(), clientSetInitiateLoginUri, { ...input, initiate_login_uri: null }, null);
+    await run(h(), clientSetInitiateLoginUri, { ...input, initiate_login_uri: null }, null);
+    expect(await query(h(), "SELECT initiate_login_uri FROM clients")).toEqual([{ initiate_login_uri: null }]);
+    expect(await auditRows(h())).toHaveLength(3);
+    expect((await auditRows(h()))[2]).toMatchObject({ detail: {} });
+  });
+
+  it("defaults to null, and setting it to null is a no-op", async () => {
+    await run(h(), clientCreate, CLI);
+    await run(h(), clientSetInitiateLoginUri, { client_id: "my-cli", initiate_login_uri: null }, null);
+    expect(await query(h(), "SELECT initiate_login_uri FROM clients")).toEqual([{ initiate_login_uri: null }]);
+    expect(await auditRows(h())).toHaveLength(1);
+  });
+
+  it("is not-found for a missing client", async () => {
+    await expectProblem(run(h(), clientSetInitiateLoginUri, { client_id: "missing", initiate_login_uri: null }, null), "not-found");
+  });
+
+  it.each(vectors.initiate_login_uri.invalid)("rejects $reason for create and set", async ({ value }) => {
+    await expect(run(h(), clientCreate, { ...WEB, initiate_login_uri: value })).rejects.toMatchObject({
+      kind: "validation-failed", pointers: ["/initiate_login_uri"],
+    });
+    await run(h(), clientCreate, CLI);
+    await expect(run(h(), clientSetInitiateLoginUri, { client_id: "my-cli", initiate_login_uri: value }, null)).rejects.toMatchObject({
+      kind: "validation-failed", pointers: ["/initiate_login_uri"],
+    });
+    expect(await query(h(), "SELECT initiate_login_uri FROM clients")).toEqual([{ initiate_login_uri: null }]);
+  });
+
+  it("requires the set field and rejects a null create field", async () => {
+    await expectProblem(run(h(), clientSetInitiateLoginUri, { client_id: "my-cli" }, null), "validation-failed");
+    await expectProblem(run(h(), clientCreate, { ...WEB, initiate_login_uri: null }), "validation-failed");
+  });
+});
+
 describe("clients_list", () => {
   it("lists clients with their settings and filters by algorithm", async () => {
     h().rs256Enabled = true;
-    await run(h(), clientCreate, { ...WEB, id_token_alg: "RS256", post_logout_redirect_uris: ["https://grafana.example.com/bye"] });
+    await run(h(), clientCreate, { ...WEB, id_token_alg: "RS256", post_logout_redirect_uris: ["https://grafana.example.com/bye"], initiate_login_uri: "https://grafana.example.com/start" });
     h().clock = T0 + 1;
     await run(h(), clientCreate, CLI);
     await run(h(), clientDisable, { client_id: "my-cli" });
     const all = await run(h(), clientsList, {}, null);
+    expect(clientsListOutput.safeParse(all.body).success).toBe(true);
     expect(all.body.items).toEqual([
       {
         client_id: "grafana",
@@ -317,6 +369,7 @@ describe("clients_list", () => {
         post_logout_redirect_uris: ["https://grafana.example.com/bye"],
         id_token_alg: "RS256",
         created_at: T0,
+        initiate_login_uri: "https://grafana.example.com/start",
       },
       {
         client_id: "my-cli",
@@ -327,6 +380,7 @@ describe("clients_list", () => {
         post_logout_redirect_uris: [],
         id_token_alg: "Ed25519",
         created_at: T0 + 1,
+        initiate_login_uri: null,
       },
     ]);
     const rs256 = await run(h(), clientsList, { id_token_alg: "RS256" }, null);

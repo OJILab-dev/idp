@@ -199,6 +199,20 @@ describe("clients", () => {
     await expectProblem(refused, "validation-failed", 400);
   });
 
+  it("registers, sets, lists and clears initiate_login_uri through the admin API", async () => {
+    expect((await createClient(f(), { initiate_login_uri: "https://grafana.example.com/start" })).status).toBe(201);
+    const path = "/v1/clients/grafana/initiate-login-uri";
+    const uri = "https://g.example.com/start";
+    const set = await call(f(), "PUT", path, { body: { initiate_login_uri: uri } });
+    expect(set.status).toBe(200);
+    expect(await set.json()).toEqual({ client_id: "grafana", initiate_login_uri: uri });
+    const list = (await (await call(f(), "GET", "/v1/clients")).json()) as { items: { initiate_login_uri: string | null }[] };
+    expect(list.items[0]?.initiate_login_uri).toBe(uri);
+    const cleared = await call(f(), "PUT", path, { body: { initiate_login_uri: null } });
+    expect(await cleared.json()).toEqual({ client_id: "grafana", initiate_login_uri: null });
+    await expectProblem(await call(f(), "PUT", path, { body: { initiate_login_uri: uri + "?iss=x" } }), "validation-failed", 400);
+  });
+
   describe("RS256 enablement from the deployment setting", () => {
     it("accepts RS256 when RS256_ENABLED is true", async () => {
       const env: Env = { ...f().env(), RS256_ENABLED: "true" };

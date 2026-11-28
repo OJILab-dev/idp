@@ -31,6 +31,7 @@ export const OPERATION_NAMES = [
   "client_rename",
   "client_set_redirects",
   "client_set_post_logout_redirects",
+  "client_set_initiate_login_uri",
   "client_rotate_secret",
   "client_set_id_token_alg",
   "client_disable",

@@ -28,6 +28,7 @@ type opFlags struct {
 	redirectURIs      stringList
 	// postLogoutRedirectURIs are RP-Initiated Logout's registered return
 	// addresses; empty leaves the admin API's default (none).
+	initiateLoginURI       string
 	postLogoutRedirectURIs stringList
 	secretOut              string
 }
@@ -53,7 +54,9 @@ type operation struct {
 	// when variadic is set.
 	args     int
 	variadic bool
-	flags    []string
+	// maxArgs caps an optional positional tail; zero leaves a variadic tail unbounded.
+	maxArgs int
+	flags   []string
 	// secret names the response member that holds an IdP-issued secret, or
 	// returns "" when the response carries none.
 	secret func(f *opFlags) string
@@ -85,6 +88,8 @@ func registerFlags(fs *flag.FlagSet, names []string, f *opFlags) {
 			fs.BoolVar(&f.public, "public", false, "register a public client (no client secret)")
 		case "redirect-uri":
 			fs.Var(&f.redirectURIs, "redirect-uri", "redirect URI; repeat for several")
+		case "initiate-login-uri":
+			fs.StringVar(&f.initiateLoginURI, "initiate-login-uri", "", "third-party login start URI (canonical https, at most 2000 printable ASCII characters; no fragment, userinfo, wildcard, localhost, iss, login_hint or target_link_uri query parameter)")
 		case "post-logout-redirect-uri":
 			fs.Var(&f.postLogoutRedirectURIs, "post-logout-redirect-uri", "URI to return to after RP-Initiated Logout ("+postLogoutRedirectURIRules+"); repeat for several")
 		case "secret-out":
@@ -135,7 +140,7 @@ func enablement(value string) adminapi.UserEnablementSwitchJSONBodyEnablement {
 	return adminapi.UserEnablementSwitchJSONBodyEnablement(value)
 }
 
-// operations lists the 30 operations of idpctl.md in its order.
+// operations lists the 31 operations of idpctl.md in its order.
 var operations = []operation{
 	{
 		name: "users_list", summary: "List users.", flags: pageFlags, secret: noSecret,
@@ -274,7 +279,7 @@ var operations = []operation{
 	{
 		name: "client_create", synopsis: "<client_id> <name>",
 		summary: "Register a client; a confidential client's secret is written to --secret-out.",
-		args:    2, flags: []string{"public", "redirect-uri", "post-logout-redirect-uri", "id-token-alg", "secret-out"},
+		args:    2, flags: []string{"public", "redirect-uri", "post-logout-redirect-uri", "initiate-login-uri", "id-token-alg", "secret-out"},
 		secret: func(f *opFlags) string {
 			if f.public {
 				return ""
@@ -288,6 +293,7 @@ var operations = []operation{
 				ClientType:   adminapi.ClientCreateJSONBodyClientType("confidential"),
 				RedirectUris: append([]string{}, f.redirectURIs...),
 			}
+			body.InitiateLoginUri = optional(f.initiateLoginURI)
 			if f.public {
 				body.ClientType = adminapi.ClientCreateJSONBodyClientType("public")
 			}
@@ -324,6 +330,18 @@ var operations = []operation{
 			uris := append([]string{}, a[1:]...)
 			return done(c.api.ClientSetPostLogoutRedirectsWithResponse(ctx, a[0],
 				adminapi.ClientSetPostLogoutRedirectsJSONRequestBody{PostLogoutRedirectUris: uris}))
+		},
+	},
+	{
+		name: "client_set_initiate_login_uri", synopsis: "<client_id> [<uri>]",
+		summary: "Replace a client's third-party login start URI; none clears it.",
+		args:    1, variadic: true, maxArgs: 2, secret: noSecret,
+		send: func(ctx context.Context, c *call, a []string, _ *opFlags) (response, error) {
+			var uri *string
+			if len(a) == 2 {
+				uri = &a[1]
+			}
+			return done(c.api.ClientSetInitiateLoginUriWithResponse(ctx, a[0], adminapi.ClientSetInitiateLoginUriJSONRequestBody{InitiateLoginUri: uri}))
 		},
 	},
 	{

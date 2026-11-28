@@ -10,6 +10,7 @@ export {
   type ClientRotateSecretResult,
   type ClientSetIdTokenAlgResult,
   type ClientSetPostLogoutRedirectsResult,
+  type ClientSetInitiateLoginUriResult,
   type ClientSetRedirectsResult,
   type ClientSummary,
   type IdTokenAlg,

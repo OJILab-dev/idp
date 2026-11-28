@@ -171,6 +171,24 @@ var operationCases = map[string]operationCase{
 		idempotent: true,
 		status:     201, response: `{"client_id":"cli","client_type":"public"}`,
 	},
+	"client_set_initiate_login_uri": {
+		args:   []string{"client_set_initiate_login_uri", "grafana", "https://a.example/start"},
+		method: http.MethodPut, path: "/v1/clients/grafana/initiate-login-uri",
+		body:   `{"initiate_login_uri":"https://a.example/start"}`,
+		status: 200, response: `{"client_id":"grafana","initiate_login_uri":"https://a.example/start"}`,
+	},
+	"client_set_initiate_login_uri_clear": {
+		args:   []string{"client_set_initiate_login_uri", "grafana"},
+		method: http.MethodPut, path: "/v1/clients/grafana/initiate-login-uri",
+		body:   `{"initiate_login_uri":null}`,
+		status: 200, response: `{"client_id":"grafana","initiate_login_uri":null}`,
+	},
+	"client_create_initiate_login_uri": {
+		args:   []string{"client_create", "my-cli", "CLI", "--public", "--redirect-uri", "https://cli.example/cb", "--initiate-login-uri", "https://cli.example/start"},
+		method: http.MethodPost, path: "/v1/clients", idempotent: true,
+		body:   `{"client_id":"my-cli","name":"CLI","client_type":"public","redirect_uris":["https://cli.example/cb"],"initiate_login_uri":"https://cli.example/start"}`,
+		status: 201, response: `{"client_id":"my-cli","client_type":"public"}`,
+	},
 	"client_set_id_token_alg": {
 		args:   []string{"client_set_id_token_alg", "grafana", "RS256"},
 		method: http.MethodPut, path: "/v1/clients/grafana/id-token-alg",

@@ -27,7 +27,7 @@ pnpm の workspace に次のパッケージを置く。`idpctl` は Go なので
 | `packages/<関心の名前>`（ドメインのパッケージ） | 2 つの Worker が共有するドメインの規則を関心ごとに置いたパッケージ：`@idp/db`（D1 を操作するポート）、`@idp/identifiers`（ID とトークンの形）、`@idp/issuer`、`@idp/hosting`、`@idp/problems`（problem の種類）、`@idp/clients`（redirect URI の登録の方針）、`@idp/passkeys`（パスキーの上限と最後の 1 本の規則の条件）、`@idp/audit`（監査ログの行の形）。パッケージの間の依存は各 `package.json` に宣言する | 触れない。ポート越しに、実行する文のバッチを渡すだけ |
 | `packages/cloudflare` | Cloudflare の上でだけ意味を持つインフラを関心ごとのサブパスに置いたパッケージ（`@idp/cloudflare`）。`./d1` は `@idp/db` のポートを D1 バインディングで実装する薄いアダプタとその適合テストで、2 つの Worker が同じものを使う。`./workers/tls` は `request.cf.tlsVersion` による TLS の版の確認。ドメインのロジックは持たない。ドメインのパッケージと標準パッケージとアプリの `src/domain/` はこのパッケージに依存しない | D1 バインディング（Worker から渡される） |
 | `apps/worker` | IdP の Worker。`src/domain/` に利用者向けのユースケース（OIDC、パスキーの登録とサインイン、アカウントページでの本人による操作）、その外に `@idp/cloudflare/d1` に D1 バインディングを渡す配線と、公開する HTTP（OIDC、パスキー API、静的アセット） | D1 バインディング |
-| `apps/admin-worker` | 管理用の Worker。`src/domain/` に `idpctl` の全 30 操作のユースケース、入力のスキーマ、操作ごとの分類のメタデータ、管理者の署名の検証と `nonce` の保存の規則、その外に `@idp/cloudflare/d1` に D1 バインディングを渡す配線、許可リストによる管理者の確定、管理 API の HTTP | D1 バインディング（IdP の Worker と同じ D1） |
+| `apps/admin-worker` | 管理用の Worker。`src/domain/` に `idpctl` の全 31 操作のユースケース、入力のスキーマ、操作ごとの分類のメタデータ、管理者の署名の検証と `nonce` の保存の規則、その外に `@idp/cloudflare/d1` に D1 バインディングを渡す配線、許可リストによる管理者の確定、管理 API の HTTP | D1 バインディング（IdP の Worker と同じ D1） |
 
 設計文書の「共有コア」は、フレームワークとプラットフォームに依存しないドメインの層を指す。2 つの Worker が共有する規則は `packages/` のドメインのパッケージに、1 つの Worker だけが使うユースケースと規則はそのアプリの `src/domain/` に置く（[標準の実装のパッケージへの分割](packages.md)の配置の規則）。`src/domain/` は `@idp/db` のポートを引数で受け取り、Hono、`cloudflare:*`、`@idp/cloudflare`、アプリの HTTP の層を import しない。
 
