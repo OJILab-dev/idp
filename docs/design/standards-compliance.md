@@ -35,8 +35,8 @@ OIDC と WebAuthn は、仕様の MUST だけでなくセキュリティ上の S
 
 | 仕様と節 | 要求 | 対応 |
 | --- | --- | --- |
-| [OIDC Registration 1.0 §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata) | `initiate_login_uri` は https を使わなければならない（MUST） | 管理者による client の登録・変更で https の正規の URI だけを受け付ける |
-| [OIDC Core 1.0 §4](https://openid.net/specs/openid-connect-core-1_0.html#ThirdPartyInitiatedLogin) | 第三者は `iss` を送り、RP は CSRF と open redirect への対策を取る | メタデータの登録では `iss`、`login_hint`、`target_link_uri` を含むクエリを拒否する。RP は受け取った `iss` を設定の issuer と照合して認可リクエストを始める。IdP からの遷移は、このメタデータの登録とは別に実装する |
+| [OIDC Registration 1.0 §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata) | `initiate_login_uri` は https を使い、GET と POST の両方を受け付けなければならない（MUST）。RP は `iss` と `login_hint` を理解しなければならず（MUST）、`target_link_uri` にも対応すべき（SHOULD） | 管理者による client の登録・変更で https の正規の URI だけを受け付ける。RP 側の HTTP メソッドとパラメーターの要件は[クライアントの種類](clients.md)の接続手順に記す |
+| [OIDC Core 1.0 §4](https://openid.net/specs/openid-connect-core-1_0.html#ThirdPartyInitiatedLogin) | 第三者は `iss` を送る。RP は open redirector にならないよう `target_link_uri` の値を検証しなければならず（MUST）、frame busting などのクリックジャッキング対策を行うべき（SHOULD） | メタデータの登録では `iss`、`login_hint`、`target_link_uri` を含むクエリを拒否する。RP は受け取った `iss` を設定の issuer と照合して認可リクエストを始める。IdP からの遷移は、このメタデータの登録とは別に実装する |
 
 **RP-Initiated Logout 1.0 で守ること**
 

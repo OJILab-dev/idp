@@ -26,9 +26,9 @@ type opFlags struct {
 	since, until      string
 	public            bool
 	redirectURIs      stringList
+	initiateLoginURI  string
 	// postLogoutRedirectURIs are RP-Initiated Logout's registered return
 	// addresses; empty leaves the admin API's default (none).
-	initiateLoginURI       string
 	postLogoutRedirectURIs stringList
 	secretOut              string
 }

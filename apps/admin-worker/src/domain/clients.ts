@@ -313,7 +313,10 @@ export const clientSetPostLogoutRedirects: WriteOperation<
 export type ClientSetInitiateLoginUriResult = { readonly client_id: string; readonly initiate_login_uri: string | null };
 
 /** Replaces or clears the third-party initiated login URI; identical values do not write or audit. */
-export const clientSetInitiateLoginUri: WriteOperation<ClientSetInitiateLoginUriResult, ClientSetInitiateLoginUriResult> = {
+export const clientSetInitiateLoginUri: WriteOperation<
+  { readonly client_id: string; readonly initiate_login_uri: string | null },
+  ClientSetInitiateLoginUriResult
+> = {
   name: "client_set_initiate_login_uri",
   class: { access: "write", concern: "rp" },
   establishesIdentity: false,
