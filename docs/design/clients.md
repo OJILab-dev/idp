@@ -21,6 +21,7 @@
   - confidential client は `https` だけを登録できる。1 つの client に登録できるのは 1〜10 個で、同じ URI を重ねて登録できない。
   - redirect URI は個人情報を含まない設定値なので、`client_create` と `client_set_redirects` の監査ログの行に、新しい一覧をそのまま残す（[データモデル](data-model.md)参照）。
 - **ログアウト後の戻り先（`post_logout_redirect_uris`）**：RP-Initiated Logout（[認証フロー](authentication.md)の「RP からのログアウト」）で IdP のサインアウト後に RP へ戻すための URI で、redirect URI とは別に登録する。`https` の形だけを 0〜10 個登録でき（ループバックとカスタムスキームは client の種類によらず拒否する）、完全一致で比べる。ほかの形の規則（正規の形、フラグメントなしなど）は redirect URI と同じ判定を使い、加えて `state` のクエリパラメーターを持つ URI は拒否する（IdP が要求の `state` を付け足すため）。登録がなければ、IdP は自分のサインアウト済みのページを表示し、RP には戻さない。
+- **第三者からのログインの開始（`initiate_login_uri`）**：OIDC Registration 1.0 §2 が定める、第三者が RP のログインを始めるための URI を、client ごとに 0 か 1 つ登録できる。`https` は MUST で、ほかの形の規則は上の登録規則（正規の形、フラグメントなし、userinfo なし、2,000 文字まで）を使う。`iss`、`login_hint`、`target_link_uri` のクエリパラメーターは、第三者が付ける値と重ならないよう拒否する（OIDC Core 1.0 §4）。判定は `@idp/clients` に置き、監査ログも同じ判定を使う。管理者が登録する個人情報を含まない設定値として、新しい URI を監査ログに残す。
 - **API 向けのトークンは v1 で扱わない**：アクセストークンの `aud` は issuer で、受け付けるのは `/userinfo` だけ（[トークン設計](tokens.md)参照）。別の API を呼ぶ用途（RFC 8707 の `resource` 指定）は、ledger を作るときに足す。
 
 **新しいアプリを足すとき**
@@ -29,6 +30,7 @@
 2. `idpctl client_create` で登録する。client ID は管理者が決め（英小文字、数字、ハイフンの 3〜64 文字。[管理 CLI と管理用の Worker](idpctl.md)参照）、後から変えられず、client を無効化しても再利用されない。ネイティブアプリなら `--public` を付ける。Web アプリのシークレットは 0600 のファイルに書き出される。ID トークンの署名アルゴリズムは既定の `Ed25519` のままにし、RP のライブラリが Ed25519 を検証できないときだけ `--id-token-alg RS256` を選ぶ（RS256 を有効にしたデプロイでだけ登録できる。[トークン設計](tokens.md)参照）。
 3. `idpctl grant_add group:<group_id> <client_id>` などで、使える人を決める。
 4. RP のサインアウトで IdP のセッションも終わらせるなら、サインアウト後に戻る URI を `idpctl client_set_post_logout_redirects <client_id> <uri>...`（または `client_create` の `--post-logout-redirect-uri`）で登録し、アプリはサインアウトのときにブラウザを discovery の `end_session_endpoint` へ `id_token_hint` 付きでリダイレクトする。
-5. アプリに Discovery の URL（`https://<IdP のホスト>/.well-known/openid-configuration`）と `client_id` を設定し、標準の OIDC ライブラリでつなぐ。IdP 専用の SDK は作らない。
+5. 第三者からログインを始められるようにするなら、RP に GET と POST の両方を受け付けるログイン開始のエンドポイントを設け、`idpctl client_set_initiate_login_uri <client_id> <uri>`（または `client_create --initiate-login-uri`）で登録する。OIDC Registration 1.0 §2 に従い、RP は `iss` と `login_hint` を理解しなければならず（MUST）、`target_link_uri` にも対応すべき（SHOULD）である。`iss` が自分の設定の issuer と一致するときだけ認可リクエストを始める。OIDC Core 1.0 §4 に従い、`target_link_uri` を受け取るときは外部サイトへの open redirector にならないよう値を検証しなければならず（MUST）、frame busting などのクリックジャッキング対策も行うべき（SHOULD）である。
+6. アプリに Discovery の URL（`https://<IdP のホスト>/.well-known/openid-configuration`）と `client_id` を設定し、標準の OIDC ライブラリでつなぐ。IdP 専用の SDK は作らない。
 
 アプリを使わなくなったら、`idpctl client_disable` で無効化する。client は削除しない。無効な client の `/authorize` はリダイレクトせずエラーページを返し（登録された redirect URI がもう信頼できないかもしれないため）、`/token` と `/userinfo` も拒否する。

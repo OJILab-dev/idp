@@ -829,7 +829,10 @@ type ClientCreateJSONBody struct {
 	ClientId   string                          `json:"client_id"`
 	ClientType ClientCreateJSONBodyClientType  `json:"client_type"`
 	IdTokenAlg *ClientCreateJSONBodyIdTokenAlg `json:"id_token_alg,omitempty"`
-	Name       string                          `json:"name"`
+
+	// InitiateLoginUri an absolute https URI of at most 2000 printable ASCII characters in canonical form, with no fragment, userinfo, '*' wildcard, localhost host (nor *.localhost, with or without a trailing dot), or iss, login_hint, target_link_uri query parameter
+	InitiateLoginUri *string `json:"initiate_login_uri,omitempty"`
+	Name             string  `json:"name"`
 
 	// PostLogoutRedirectUris Up to 10 distinct URIs, each an absolute https URI of at most 2000 printable ASCII characters in canonical form (as the URL parser prints it), compared exactly, with no fragment, userinfo, '*' wildcard, localhost host (nor *.localhost, with or without a trailing dot), or state query parameter (the IdP appends the request's state).
 	PostLogoutRedirectUris *[]string `json:"post_logout_redirect_uris,omitempty"`
@@ -900,6 +903,11 @@ type ClientSetIdTokenAlgJSONBodyIdTokenAlg string
 
 // ClientSetIdTokenAlg200JSONResponseBodyIdTokenAlg defines parameters for ClientSetIdTokenAlg.
 type ClientSetIdTokenAlg200JSONResponseBodyIdTokenAlg string
+
+// ClientSetInitiateLoginUriJSONBody defines parameters for ClientSetInitiateLoginUri.
+type ClientSetInitiateLoginUriJSONBody struct {
+	InitiateLoginUri *string `json:"initiate_login_uri"`
+}
 
 // ClientRenameJSONBody defines parameters for ClientRename.
 type ClientRenameJSONBody struct {
@@ -1070,6 +1078,9 @@ type ClientEnablementSwitchJSONRequestBody ClientEnablementSwitchJSONBody
 
 // ClientSetIdTokenAlgJSONRequestBody defines body for ClientSetIdTokenAlg for application/json ContentType.
 type ClientSetIdTokenAlgJSONRequestBody ClientSetIdTokenAlgJSONBody
+
+// ClientSetInitiateLoginUriJSONRequestBody defines body for ClientSetInitiateLoginUri for application/json ContentType.
+type ClientSetInitiateLoginUriJSONRequestBody ClientSetInitiateLoginUriJSONBody
 
 // ClientRenameJSONRequestBody defines body for ClientRename for application/json ContentType.
 type ClientRenameJSONRequestBody ClientRenameJSONBody
@@ -1723,6 +1734,14 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	ClientSetIdTokenAlg(ctx context.Context, id string, body ClientSetIdTokenAlgJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ClientSetInitiateLoginUriWithBody performs a PUT /v1/clients/{id}/initiate-login-uri (the `ClientSetInitiateLoginUri` operationId) request,
+	// with any type of body and a specified content type.
+	ClientSetInitiateLoginUriWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClientSetInitiateLoginUri performs a PUT /v1/clients/{id}/initiate-login-uri (the `ClientSetInitiateLoginUri` operationId) request.
+	// Takes a body of the `application/json` content type.
+	ClientSetInitiateLoginUri(ctx context.Context, id string, body ClientSetInitiateLoginUriJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ClientRenameWithBody performs a PUT /v1/clients/{id}/name (the `ClientRename` operationId) request,
 	// with any type of body and a specified content type.
 	ClientRenameWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1965,6 +1984,34 @@ func (c *Client) ClientSetIdTokenAlgWithBody(ctx context.Context, id string, con
 // Takes a body of the `application/json` content type.
 func (c *Client) ClientSetIdTokenAlg(ctx context.Context, id string, body ClientSetIdTokenAlgJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewClientSetIdTokenAlgRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClientSetInitiateLoginUriWithBody performs a PUT /v1/clients/{id}/initiate-login-uri (the `ClientSetInitiateLoginUri` operationId) request,
+// with any type of body and a specified content type.
+func (c *Client) ClientSetInitiateLoginUriWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClientSetInitiateLoginUriRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClientSetInitiateLoginUri performs a PUT /v1/clients/{id}/initiate-login-uri (the `ClientSetInitiateLoginUri` operationId) request.
+// Takes a body of the `application/json` content type.
+func (c *Client) ClientSetInitiateLoginUri(ctx context.Context, id string, body ClientSetInitiateLoginUriJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClientSetInitiateLoginUriRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2830,6 +2877,53 @@ func NewClientSetIdTokenAlgRequestWithBody(server string, id string, contentType
 	}
 
 	operationPath := fmt.Sprintf("/v1/clients/%s/id-token-alg", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewClientSetInitiateLoginUriRequest calls the generic ClientSetInitiateLoginUri builder with application/json body
+func NewClientSetInitiateLoginUriRequest(server string, id string, body ClientSetInitiateLoginUriJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewClientSetInitiateLoginUriRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewClientSetInitiateLoginUriRequestWithBody constructs an http.Request for the ClientSetInitiateLoginUri method, with any body, and a specified content type
+func NewClientSetInitiateLoginUriRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/clients/%s/initiate-login-uri", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -3916,6 +4010,16 @@ type ClientWithResponsesInterface interface {
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	ClientSetIdTokenAlgWithResponse(ctx context.Context, id string, body ClientSetIdTokenAlgJSONRequestBody, reqEditors ...RequestEditorFn) (*ClientSetIdTokenAlgResponse, error)
 
+	// ClientSetInitiateLoginUriWithBodyWithResponse performs a PUT /v1/clients/{id}/initiate-login-uri (the `ClientSetInitiateLoginUri` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ClientSetInitiateLoginUriWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClientSetInitiateLoginUriResponse, error)
+
+	// ClientSetInitiateLoginUriWithResponse performs a PUT /v1/clients/{id}/initiate-login-uri (the `ClientSetInitiateLoginUri` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	ClientSetInitiateLoginUriWithResponse(ctx context.Context, id string, body ClientSetInitiateLoginUriJSONRequestBody, reqEditors ...RequestEditorFn) (*ClientSetInitiateLoginUriResponse, error)
+
 	// ClientRenameWithBodyWithResponse performs a PUT /v1/clients/{id}/name (the `ClientRename` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -4266,6 +4370,7 @@ type ClientsListResponse struct {
 			CreatedAt              int                                           `json:"created_at"`
 			Enablement             ClientsList200JSONResponseBodyItemsEnablement `json:"enablement"`
 			IdTokenAlg             ClientsList200JSONResponseBodyItemsIdTokenAlg `json:"id_token_alg"`
+			InitiateLoginUri       *string                                       `json:"initiate_login_uri"`
 			Name                   string                                        `json:"name"`
 			PostLogoutRedirectUris *[]string                                     `json:"post_logout_redirect_uris,omitempty"`
 			RedirectUris           *[]string                                     `json:"redirect_uris,omitempty"`
@@ -4293,6 +4398,7 @@ func (r ClientsListResponse) GetJSON200() *struct {
 		CreatedAt              int                                           `json:"created_at"`
 		Enablement             ClientsList200JSONResponseBodyItemsEnablement `json:"enablement"`
 		IdTokenAlg             ClientsList200JSONResponseBodyItemsIdTokenAlg `json:"id_token_alg"`
+		InitiateLoginUri       *string                                       `json:"initiate_login_uri"`
 		Name                   string                                        `json:"name"`
 		PostLogoutRedirectUris *[]string                                     `json:"post_logout_redirect_uris,omitempty"`
 		RedirectUris           *[]string                                     `json:"redirect_uris,omitempty"`
@@ -4822,6 +4928,95 @@ func (r ClientSetIdTokenAlgResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ClientSetIdTokenAlgResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ClientSetInitiateLoginUriResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		ClientId         string  `json:"client_id"`
+		InitiateLoginUri *string `json:"initiate_login_uri"`
+	}
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem400
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem403
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem404
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem409
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Problem500
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ClientSetInitiateLoginUriResponse) GetJSON200() *struct {
+	ClientId         string  `json:"client_id"`
+	InitiateLoginUri *string `json:"initiate_login_uri"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ClientSetInitiateLoginUriResponse) GetApplicationproblemJSON400() *Problem400 {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ClientSetInitiateLoginUriResponse) GetApplicationproblemJSON403() *Problem403 {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ClientSetInitiateLoginUriResponse) GetApplicationproblemJSON404() *Problem404 {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ClientSetInitiateLoginUriResponse) GetApplicationproblemJSON409() *Problem409 {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ClientSetInitiateLoginUriResponse) GetApplicationproblemJSON500() *Problem500 {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ClientSetInitiateLoginUriResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ClientSetInitiateLoginUriResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClientSetInitiateLoginUriResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClientSetInitiateLoginUriResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClientSetInitiateLoginUriResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6724,6 +6919,28 @@ func (c *ClientWithResponses) ClientSetIdTokenAlgWithResponse(ctx context.Contex
 	return ParseClientSetIdTokenAlgResponse(rsp)
 }
 
+// ClientSetInitiateLoginUriWithBodyWithResponse performs a PUT /v1/clients/{id}/initiate-login-uri (the `ClientSetInitiateLoginUri` operationId) request,
+// with any type of body and a specified content type.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ClientSetInitiateLoginUriWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClientSetInitiateLoginUriResponse, error) {
+	rsp, err := c.ClientSetInitiateLoginUriWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClientSetInitiateLoginUriResponse(rsp)
+}
+
+// ClientSetInitiateLoginUriWithResponse performs a PUT /v1/clients/{id}/initiate-login-uri (the `ClientSetInitiateLoginUri` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ClientSetInitiateLoginUriWithResponse(ctx context.Context, id string, body ClientSetInitiateLoginUriJSONRequestBody, reqEditors ...RequestEditorFn) (*ClientSetInitiateLoginUriResponse, error) {
+	rsp, err := c.ClientSetInitiateLoginUri(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClientSetInitiateLoginUriResponse(rsp)
+}
+
 // ClientRenameWithBodyWithResponse performs a PUT /v1/clients/{id}/name (the `ClientRename` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -7199,6 +7416,7 @@ func ParseClientsListResponse(rsp *http.Response) (*ClientsListResponse, error) 
 				CreatedAt              int                                           `json:"created_at"`
 				Enablement             ClientsList200JSONResponseBodyItemsEnablement `json:"enablement"`
 				IdTokenAlg             ClientsList200JSONResponseBodyItemsIdTokenAlg `json:"id_token_alg"`
+				InitiateLoginUri       *string                                       `json:"initiate_login_uri"`
 				Name                   string                                        `json:"name"`
 				PostLogoutRedirectUris *[]string                                     `json:"post_logout_redirect_uris,omitempty"`
 				RedirectUris           *[]string                                     `json:"redirect_uris,omitempty"`
@@ -7573,6 +7791,77 @@ func ParseClientSetIdTokenAlgResponse(rsp *http.Response) (*ClientSetIdTokenAlgR
 		var dest struct {
 			ClientId   string                                           `json:"client_id"`
 			IdTokenAlg ClientSetIdTokenAlg200JSONResponseBodyIdTokenAlg `json:"id_token_alg"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem403
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem409
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseClientSetInitiateLoginUriResponse parses an HTTP response from a ClientSetInitiateLoginUriWithResponse call
+func ParseClientSetInitiateLoginUriResponse(rsp *http.Response) (*ClientSetInitiateLoginUriResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClientSetInitiateLoginUriResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			ClientId         string  `json:"client_id"`
+			InitiateLoginUri *string `json:"initiate_login_uri"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err

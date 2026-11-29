@@ -47,6 +47,23 @@ export function isPostLogoutRedirectUriRegistrable(value: string): boolean {
   return classifyRedirectUri(value) === "https" && !new URL(value).searchParams.has("state");
 }
 
+/** The third-party initiated login URI rules, shared with API descriptions. */
+export const INITIATE_LOGIN_URI_RULES =
+  `an absolute https URI of at most ${MAX_REDIRECT_URI_LENGTH} printable ASCII characters in canonical form, with no fragment, userinfo, '*' wildcard, localhost host (nor *.localhost, with or without a trailing dot), or iss, login_hint, target_link_uri query parameter`;
+
+/**
+ * OIDC Registration 1.0 §2 / Core 1.0 §4: only canonical https, without parameters supplied by the third party.
+ * The registration and audit checks share this predicate so they cannot disagree about a stored URI.
+ *
+ * @param value The untrusted URI.
+ * @returns Whether the URI may be registered.
+ */
+export function isInitiateLoginUriRegistrable(value: string): boolean {
+  if (classifyRedirectUri(value) !== "https") return false;
+  const query = new URL(value).searchParams;
+  return !["iss", "login_hint", "target_link_uri"].some((name) => query.has(name));
+}
+
 /**
  * Checks whether a client of the given type may register a redirect URI (docs/design/clients.md): confidential
  * clients only https, public clients any of the three forms.

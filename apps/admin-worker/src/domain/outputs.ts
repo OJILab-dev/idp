@@ -99,6 +99,9 @@ export const clientRenameOutput = z.object({ client_id: z.string(), name: z.stri
 /** client_set_redirects. */
 export const clientSetRedirectsOutput = z.object({ client_id: z.string(), redirect_uris: stringList }).readonly();
 
+/** client_set_initiate_login_uri. */
+export const clientSetInitiateLoginUriOutput = z.object({ client_id: z.string(), initiate_login_uri: z.string().nullable() }).readonly();
+
 /** client_set_post_logout_redirects. */
 export const clientSetPostLogoutRedirectsOutput = z.object({ client_id: z.string(), post_logout_redirect_uris: stringList }).readonly();
 
@@ -116,6 +119,7 @@ const clientSummary = z
     enablement,
     redirect_uris: stringList,
     post_logout_redirect_uris: stringList,
+    initiate_login_uri: z.string().nullable(),
     id_token_alg: idTokenAlg,
     created_at: unixSeconds,
   })

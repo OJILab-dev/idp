@@ -369,6 +369,26 @@ describe("clients.post_logout_redirect_uris_json (0005)", () => {
   });
 });
 
+describe("clients.initiate_login_uri (0006)", () => {
+  it("defaults existing rows and old client_create inserts to NULL", async () => {
+    const before = await createTestD1("0005_clients_post_logout_redirect_uris.sql");
+    try {
+      function insert(id: string) {
+        return before.db.prepare(
+          "INSERT INTO clients (id, name, client_type, secret_hash, redirect_uris_json, post_logout_redirect_uris_json, id_token_signed_response_alg, created_at) VALUES (?, 'c', 'public', NULL, '[]', '[]', 'Ed25519', ?)",
+        ).bind(id, NOW).run();
+      }
+      await insert("existing");
+      await applyMigrations(before.db, ["0006_clients_initiate_login_uri.sql"]);
+      await insert("old-worker");
+      const { results } = await before.db.prepare("SELECT id, initiate_login_uri FROM clients ORDER BY id").all();
+      expect(results).toEqual([{ id: "existing", initiate_login_uri: null }, { id: "old-worker", initiate_login_uri: null }]);
+    } finally {
+      await before.dispose();
+    }
+  });
+});
+
 describe("identity constraints", () => {
   it("prevents one id from being both a user and a group", async () => {
     await addGroup("x");

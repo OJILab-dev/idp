@@ -368,6 +368,8 @@ func TestUsageErrors(t *testing.T) {
 		{"user_delete", userID},
 		{"user_get"},
 		{"user_get", userID, "extra"},
+		{"client_set_initiate_login_uri"},
+		{"client_set_initiate_login_uri", "grafana", "https://a.example/start", "https://b.example/start"},
 		{"client_create", "cli", "CLI", "--public", "--secret-out", "/tmp/x"},
 	} {
 		if got := h.run(args...); got.code != cli.ExitUsage {

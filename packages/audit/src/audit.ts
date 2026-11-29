@@ -4,7 +4,7 @@
 // detail_json is never deleted, so a name or free text written into it would outlive a rename and even a break-glass
 // deletion of the user (design principle 7). The builder therefore accepts only known members, each checked against
 // the format of an ID, an enum, a number, or a time; anything else throws before a statement exists.
-import { classifyRedirectUri, isPostLogoutRedirectUriRegistrable } from "@idp/clients";
+import { classifyRedirectUri, isInitiateLoginUriRegistrable, isPostLogoutRedirectUriRegistrable } from "@idp/clients";
 import type { SqlCondition, SqlStatement, SqlValue } from "@idp/db";
 import { isClientId, isCredentialId, isUuidV4 } from "@idp/identifiers";
 import { isProblemKind, type ProblemKind } from "@idp/problems";
@@ -116,6 +116,7 @@ const DETAIL_MEMBERS: Readonly<Record<string, (value: unknown) => boolean>> = {
   problem: isProblemKind,
   // Redirect URIs are configuration without personal data (data-model.md); each must pass the registration rules.
   redirect_uris: (value) => Array.isArray(value) && value.every((uri) => typeof uri === "string" && classifyRedirectUri(uri) !== null),
+  initiate_login_uri: (value) => typeof value === "string" && isInitiateLoginUriRegistrable(value),
   // RP-Initiated Logout's post-logout redirect URIs: the same kind of configuration, with exactly the registration
   // rule. The check runs only on rows being written, never on stored ones, so tightening it cannot reject history.
   post_logout_redirect_uris: (value) =>

@@ -1,10 +1,12 @@
 // RP management (docs/design/idpctl.md, docs/design/clients.md): register, rename, set redirect URIs, rotate the
 // secret, set the ID token algorithm, enable and disable, and list. Clients are never deleted, so a client ID is
 // never reused.
-import { clientCreateOutput, clientRenameOutput, clientRotateSecretOutput, clientSetIdTokenAlgOutput, clientSetPostLogoutRedirectsOutput, clientSetRedirectsOutput, clientsListOutput } from "./outputs.js";
+import { clientCreateOutput, clientRenameOutput, clientRotateSecretOutput, clientSetIdTokenAlgOutput, clientSetInitiateLoginUriOutput, clientSetPostLogoutRedirectsOutput, clientSetRedirectsOutput, clientsListOutput } from "./outputs.js";
 import { z } from "zod";
 import { sha256Base64url } from "@idp/jwk-thumbprint";
 import {
+  INITIATE_LOGIN_URI_RULES,
+  isInitiateLoginUriRegistrable,
   POST_LOGOUT_REDIRECT_URI_RULES,
   classifyRedirectUri,
   isPostLogoutRedirectUriRegistrable,
@@ -46,6 +48,10 @@ const postLogoutRedirectUrisSchema = z
   .refine((uris) => new Set(uris).size === uris.length, { message: "must not repeat a URI" })
   .describe(`Up to ${MAX_POST_LOGOUT_REDIRECT_URIS} distinct URIs, each ${POST_LOGOUT_REDIRECT_URI_RULES}.`);
 
+const initiateLoginUriSchema = z.string()
+  .refine(isInitiateLoginUriRegistrable, { message: `must be ${INITIATE_LOGIN_URI_RULES}` })
+  .describe(INITIATE_LOGIN_URI_RULES);
+
 function redirectTypeProblem(uris: readonly string[], clientType: ClientType): AdminProblem | undefined {
   const pointers = uris.flatMap((uri, i) => (isRedirectUriAllowed(uri, clientType) ? [] : [`/redirect_uris/${i}`]));
   if (pointers.length === 0) return undefined;
@@ -66,6 +72,7 @@ type ClientCreateInput = {
   readonly redirect_uris: readonly string[];
   readonly post_logout_redirect_uris: readonly string[];
   readonly id_token_alg: IdTokenAlg;
+  readonly initiate_login_uri?: string | undefined;
 };
 
 /** The result of client_create; `client_secret` is present, once, only for a confidential client. */
@@ -94,6 +101,7 @@ export const clientCreate: WriteOperation<ClientCreateInput, ClientCreateResult>
       redirect_uris: redirectUrisSchema,
       post_logout_redirect_uris: postLogoutRedirectUrisSchema.default([]),
       id_token_alg: idTokenAlgSchema.default("Ed25519"),
+      initiate_login_uri: initiateLoginUriSchema.optional(),
     })
     .superRefine((value, ctx) => {
       value.redirect_uris.forEach((uri, i) => {
@@ -126,7 +134,7 @@ export const clientCreate: WriteOperation<ClientCreateInput, ClientCreateResult>
         {
           sql:
             "INSERT INTO clients (id, name, client_type, secret_hash, redirect_uris_json, post_logout_redirect_uris_json, " +
-            `id_token_signed_response_alg, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`,
+            `id_token_signed_response_alg, created_at, initiate_login_uri) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`,
           params: [
             id,
             input.name,
@@ -136,6 +144,7 @@ export const clientCreate: WriteOperation<ClientCreateInput, ClientCreateResult>
             JSON.stringify(input.post_logout_redirect_uris),
             input.id_token_alg,
             now,
+            input.initiate_login_uri ?? null,
             ...guard.params,
           ],
         },
@@ -149,6 +158,7 @@ export const clientCreate: WriteOperation<ClientCreateInput, ClientCreateResult>
         client_type: input.client_type,
         id_token_alg: input.id_token_alg,
         redirect_uris: input.redirect_uris,
+        ...(input.initiate_login_uri === undefined ? {} : { initiate_login_uri: input.initiate_login_uri }),
         ...(input.post_logout_redirect_uris.length === 0 ? {} : { post_logout_redirect_uris: input.post_logout_redirect_uris }),
       },
       secret: secret !== undefined,
@@ -299,6 +309,44 @@ export const clientSetPostLogoutRedirects: WriteOperation<
   },
 };
 
+/** The result of client_set_initiate_login_uri. */
+export type ClientSetInitiateLoginUriResult = { readonly client_id: string; readonly initiate_login_uri: string | null };
+
+/** Replaces or clears the third-party initiated login URI; identical values do not write or audit. */
+export const clientSetInitiateLoginUri: WriteOperation<
+  { readonly client_id: string; readonly initiate_login_uri: string | null },
+  ClientSetInitiateLoginUriResult
+> = {
+  name: "client_set_initiate_login_uri",
+  class: { access: "write", concern: "rp" },
+  establishesIdentity: false,
+  idempotent: false,
+  target: { kind: "client", field: "client_id" },
+  input: z.strictObject({ client_id: clientIdSchema, initiate_login_uri: initiateLoginUriSchema.nullable() }),
+  http: { method: "PUT", path: "/v1/clients/{id}/initiate-login-uri", status: 200 },
+  output: clientSetInitiateLoginUriOutput,
+  async plan(_ctx, input) {
+    const id = input.client_id;
+    const uri = input.initiate_login_uri;
+    const guard = { sql: "EXISTS (SELECT 1 FROM clients WHERE id = ? AND initiate_login_uri IS NOT ?)", params: [id, uri] };
+    return {
+      target: `client:${id}`,
+      probe: {
+        sql: "SELECT EXISTS (SELECT 1 FROM clients WHERE id = ?) AS found, EXISTS (SELECT 1 FROM clients WHERE id = ? AND initiate_login_uri IS ?) AS same",
+        params: [id, id, uri],
+      },
+      guard,
+      writes: [{ sql: "UPDATE clients SET initiate_login_uri = ? WHERE id = ? AND initiate_login_uri IS NOT ?", params: [uri, id, uri] }],
+      detail: uri === null ? {} : { initiate_login_uri: uri },
+      settle(probe) {
+        if (probe["found"] !== 1) throw new AdminProblem("not-found", "The client does not exist");
+        return probe["same"] === 1 ? "noop" : "write";
+      },
+      result: () => ({ client_id: id, initiate_login_uri: uri }),
+    };
+  },
+};
+
 /** The result of client_rotate_secret; the secret is returned once and never stored in plain text. */
 export type ClientRotateSecretResult = { readonly client_id: string; readonly client_secret: string };
 
@@ -390,6 +438,7 @@ export type ClientSummary = {
   readonly post_logout_redirect_uris: readonly string[];
   readonly id_token_alg: IdTokenAlg;
   readonly created_at: number;
+  readonly initiate_login_uri: string | null;
 };
 
 type ClientsListInput = PageInput & { readonly id_token_alg?: IdTokenAlg | undefined };
@@ -397,7 +446,7 @@ type ClientsListInput = PageInput & { readonly id_token_alg?: IdTokenAlg | undef
 function clientsPage(input: ClientsListInput): PageQuery {
   return {
     columns:
-      "c.id, c.name, c.client_type, c.redirect_uris_json, c.post_logout_redirect_uris_json, c.id_token_signed_response_alg, c.created_at, " +
+      "c.id, c.name, c.client_type, c.initiate_login_uri, c.redirect_uris_json, c.post_logout_redirect_uris_json, c.id_token_signed_response_alg, c.created_at, " +
       "COALESCE(ce.enablement, 'disabled') AS enablement",
     from: "clients c LEFT JOIN client_enablement ce ON ce.client_id = c.id",
     filters: input.id_token_alg === undefined ? [] : [{ sql: "c.id_token_signed_response_alg = ?", params: [input.id_token_alg] }],
@@ -419,6 +468,7 @@ function toClientSummary(row: SqlRow): ClientSummary {
     post_logout_redirect_uris: JSON.parse(row["post_logout_redirect_uris_json"] as string) as string[],
     id_token_alg: row["id_token_signed_response_alg"] as IdTokenAlg,
     created_at: row["created_at"] as number,
+    initiate_login_uri: row["initiate_login_uri"] as string | null,
   };
 }
 

@@ -11,7 +11,7 @@
 
 **構成**
 
-- 管理用の Worker（`apps/admin-worker`）は、IdP の Worker と同じ D1 をバインディングで使い、共有コアの管理系のユースケースを管理 API として出す。`idpctl` の全 30 操作（下の一覧）は IdP のドメインの操作であり、すべて共有コアのユースケースとして実装する（[技術選定](technology.md)のコードの構成を参照）。
+- 管理用の Worker（`apps/admin-worker`）は、IdP の Worker と同じ D1 をバインディングで使い、共有コアの管理系のユースケースを管理 API として出す。`idpctl` の全 31 操作（下の一覧）は IdP のドメインの操作であり、すべて共有コアのユースケースとして実装する（[技術選定](technology.md)のコードの構成を参照）。
 - 共有コアが持つもの：入力の検証、IdP が発行する秘密の生成とハッシュ、条件付きの SQL（パスキーの上限、最後の 1 本の規則など）、監査ログの行の組み立て、`grant_add` と `group_member_add` で新たに使えるようになるユーザーと client の組の計算。
 - `idpctl` が持つもの：引数の解釈、管理 API の呼び出し、出力の整形、手元の入出力（管理者の秘密鍵を標準入力から読む、IdP が発行する秘密を `0600` のファイルに書く）、`Idempotency-Key` の生成と自分の再試行での再利用だけ。ドメインの規則は評価せず、管理用の Worker が返すエラーをそのまま表示する。管理用の Worker が規則の唯一の判定者である。
 - 管理 API の仕様（OpenAPI など）は共有コアの入力のスキーマから生成し、`idpctl` の Go の型はその仕様から生成する。仕様は Go と TypeScript の間の契約として扱う（[実装に依存しない契約](cross-language-contract.md)参照）。
@@ -71,11 +71,11 @@ D1 を手元から直接操作する形（D1 REST API）をやめ、管理 API �
 
 CLI のサブコマンドは操作名をそのまま使う（`idpctl client_create --public`、`idpctl grant_add group:<group_id> <client_id>` など）。操作名は共有コアのユースケースの名前と同じで、監査ログの `operation` にも同じ値が入る。管理 API の OpenAPI の `operationId` も操作名にする。例外は enablement-events のエンドポイントだけで、その `operationId` は `user_enablement_switch`、`client_enablement_switch`、`group_enablement_switch` とし、1 つのエンドポイントで `*_enable` と `*_disable` の両方を受ける（下の管理 API の 2 を参照）。呼び方を 1 つに揃えるため、例外はこの 1 つだけにする。
 
-書き込みの操作は、[認可](authorization.md)の管理の関心事で分類する。基盤の操作（署名鍵、管理者の鍵の生成、Cloudflare の API トークン、許可リストの変更、デプロイ）は `idpctl` の対象外。全 30 操作は次のとおり。
+書き込みの操作は、[認可](authorization.md)の管理の関心事で分類する。基盤の操作（署名鍵、管理者の鍵の生成、Cloudflare の API トークン、許可リストの変更、デプロイ）は `idpctl` の対象外。全 31 操作は次のとおり。
 
 - 読み取り（7）：`users_list`、`user_get`、`clients_list`、`groups_list`、`grants_list`、`access_check`、`audit_tail`
 - ユーザーの管理（13）：`user_create`、`user_rename`、`user_disable`、`user_enable`、`enroll_link_issue`、`passkey_revoke`、`session_revoke`、`group_create`、`group_rename`、`group_disable`、`group_enable`、`group_member_add`、`group_member_remove`
-- RP の管理（8）：`client_create`（public client は `--public`、ID トークンの署名アルゴリズムは `--id-token-alg`、ログアウト後の戻り先は `--post-logout-redirect-uri`）、`client_rename`、`client_set_redirects`、`client_set_post_logout_redirects`、`client_rotate_secret`、`client_set_id_token_alg`、`client_disable`、`client_enable`
+- RP の管理（9）：`client_create`（public client は `--public`、ID トークンの署名アルゴリズムは `--id-token-alg`、ログアウト後の戻り先は `--post-logout-redirect-uri`、第三者からのログインの開始 URI は `--initiate-login-uri`）、`client_rename`、`client_set_redirects`、`client_set_post_logout_redirects`、`client_set_initiate_login_uri`、`client_rotate_secret`、`client_set_id_token_alg`、`client_disable`、`client_enable`
 - アクセスの管理（2）：`grant_add`、`grant_remove`
 
 ユーザー、client、グループは完全に削除しない。`user_delete`、`client_delete`、`group_delete` は置かず、終わらせるときは無効化する。行を消さないことは D1 のトリガーで強制する（[データモデル](data-model.md)参照）。
@@ -129,6 +129,8 @@ RP-Initiated Logout のログアウト後の戻り先（`post_logout_redirect_ur
 - 新しい一覧は、redirect URI と同じく個人情報を含まない設定値なので、`detail_json` の `post_logout_redirect_uris` にそのまま残す。`client_create` では、一覧が空でないときだけ残す。
 - `clients_list` は client ごとの `post_logout_redirect_uris` も返す。
 
+第三者からのログインの開始 URI（`initiate_login_uri`）は、`client_create` の任意の入力（CLI は `--initiate-login-uri`）で登録する。省略すると未登録（`NULL`）になる。`client_set_initiate_login_uri <client_id> [<uri>]` で変更し、URI を省くと `null` を送って登録を外す。今と同じ値は書き込まずに成功する。登録の規則は[クライアントの種類](clients.md)に従う。監査ログの `detail_json.initiate_login_uri` に新しい URI を残し、外したときはこのメンバーを省く。`clients_list` は URI か `null` を返す。
+
 `client_rotate_secret` は confidential client だけが対象で、public client への要求は `state-conflict` を返す。`client_set_id_token_alg` で今と同じアルゴリズムを指定した要求は、状態を変えない `PUT` として成功を返す。
 
 ユーザーとグループは同じ主体として扱う（[認可](authorization.md)参照）。
@@ -174,6 +176,7 @@ RP-Initiated Logout のログアウト後の戻り先（`post_logout_redirect_ur
 | `client_rename` | `PUT /v1/clients/{id}/name` |
 | `client_set_redirects` | `PUT /v1/clients/{id}/redirect-uris` |
 | `client_set_post_logout_redirects` | `PUT /v1/clients/{id}/post-logout-redirect-uris` |
+| `client_set_initiate_login_uri` | `PUT /v1/clients/{id}/initiate-login-uri` |
 | `client_set_id_token_alg` | `PUT /v1/clients/{id}/id-token-alg` |
 | `client_rotate_secret` | `POST /v1/clients/{id}/secrets` |
 | `client_enable`、`client_disable` | `POST /v1/clients/{id}/enablement-events` |
@@ -257,7 +260,7 @@ RP-Initiated Logout のログアウト後の戻り先（`post_logout_redirect_ur
 - **`forbidden` の手がかり**：`forbidden` のときは、確かめること（手元の時計が合っているか、鍵が許可リストにあり、そのデプロイが済んでいるか、ホスト名）を標準エラー出力に出す。管理用の Worker は理由を返さないため。
 - **出力**：成功の応答の本文は JSON のまま整形して標準出力に出す。ログと problem details は `slog` のテキストの形で標準エラー出力に出し、problem details は `kind`、ステータス、`title`、`detail`、`validation-failed` の JSON Pointer の一覧を表示する。
 - **IdP が発行する秘密の書き出し**：秘密を返す操作（confidential client の `client_create`、`client_rotate_secret`、`enroll_link_issue`）は、書き出し先の `--secret-out` を必須にする。登録リンクは登録トークンを含むので、秘密として扱う。ファイルは要求を送る前に、権限 `0600` で、既存のファイルやシンボリックリンクがあれば失敗する排他的な作成で作る。書き出せないパスのせいで、受け取れない秘密をサーバーに発行させないため。操作が失敗すれば、ファイルを消す。標準出力には、秘密のメンバーを除き、代わりに `<メンバー名>_file` として書き出したファイルの絶対パスを入れた JSON を出す。秘密を返さない操作に `--secret-out` を渡すと、使い方の誤りにする。どの操作でも、`--secret-out` に書き出さなかった `client_secret` か `enrollment_link` のメンバーが応答のどこかに残っていれば、何も表示せずに失敗にする。サーバーの誤りで秘密が返っても、標準出力に出さないため。このときファイルに書き出した秘密があれば、ファイルを消して、やり直し方を表示する。ファイルを残すのは、そのパスを含む出力を表示できると決まった後だけにする。`secret-not-replayable` のときは、やり直し方（`client_create` なら `client_rotate_secret`、ほかは同じ操作を新しいキーで実行し直す）を標準エラー出力に表示する。
-- **引数**：位置の引数は操作の対象の ID と値で、`grant_add` と `grant_remove` は主体（`user:<id>` か `group:<id>`）、client ID の順に受け取る。一覧のページングは `--limit` と `--cursor` で渡し、応答の `next_cursor` と `prev_cursor` を次の呼び出しの `--cursor` に使う。絞り込みは、`clients_list` が `--id-token-alg`、`grants_list` が `--client` と `--principal`、`audit_tail` が `--target`、`--operation`、`--since`、`--until` を受け取る。`client_create` は redirect URI を繰り返しの `--redirect-uri` で、`client_set_redirects` は位置の引数で受け取る。値はどれも手元で検証しない。
+- **引数**：位置の引数は操作の対象の ID と値で、`grant_add` と `grant_remove` は主体（`user:<id>` か `group:<id>`）、client ID の順に受け取る。一覧のページングは `--limit` と `--cursor` で渡し、応答の `next_cursor` と `prev_cursor` を次の呼び出しの `--cursor` に使う。絞り込みは、`clients_list` が `--id-token-alg`、`grants_list` が `--client` と `--principal`、`audit_tail` が `--target`、`--operation`、`--since`、`--until` を受け取る。`client_create` は redirect URI を繰り返しの `--redirect-uri`、ログアウト後の戻り先を繰り返しの `--post-logout-redirect-uri`、第三者からのログインの開始 URI を `--initiate-login-uri` で受け取る。`client_set_redirects` は位置の引数で受け取る。値はどれも手元で検証しない。
 - **終了コード**：`idpctl` はステータスではなく `type` で分岐し、`kind` ごとに別の終了コードを返す。スクリプトが標準エラー出力を解釈せずに分岐できるようにするため。成功は 0、problem details 以外の失敗（通信の失敗、エッジのブロックの応答などの管理 API の形でない応答、手元の入出力の失敗）は 1、引数と手元の設定の誤り（何も送っていない）は 2 にする。`kind` ごとには、`validation-failed` を 10、`not-found` を 11、`already-exists` を 12、`state-conflict` を 13、`limit-reached` を 14、`last-passkey` を 15、`algorithm-disabled` を 16、`secret-not-replayable` を 17、`idempotency-key-reused` を 18、`forbidden` を 19、`internal` を 20 とし、この版の `idpctl` が知らない `kind` は 21 にする。仕様に `kind` を足すと、`idpctl` のテストが終了コードの割り当ての漏れを検出する。
 
 **監査ログ**

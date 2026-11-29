@@ -6,6 +6,7 @@ import {
   clientEnable,
   clientRename,
   clientRotateSecret,
+  clientSetInitiateLoginUri,
   clientSetIdTokenAlg,
   clientSetPostLogoutRedirects,
   clientSetRedirects,
@@ -18,7 +19,7 @@ import { groupCreate, groupDisable, groupEnable, groupMemberAdd, groupMemberRemo
 import type { AdminOperation, OperationName } from "./operation.js";
 import { sessionRevoke, userCreate, userDisable, userEnable, userGet, userRename, usersList } from "./users.js";
 
-/** Every admin operation: the 30 of docs/design/idpctl.md, each exactly once. */
+/** Every admin operation: the 31 of docs/design/idpctl.md, each exactly once. */
 export const ADMIN_OPERATIONS: readonly AdminOperation[] = [
   usersList,
   userGet,
@@ -44,6 +45,7 @@ export const ADMIN_OPERATIONS: readonly AdminOperation[] = [
   clientRename,
   clientSetRedirects,
   clientSetPostLogoutRedirects,
+  clientSetInitiateLoginUri,
   clientRotateSecret,
   clientSetIdTokenAlg,
   clientDisable,

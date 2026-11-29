@@ -456,6 +456,12 @@
                               "type": "string"
                             }
                           },
+                          "initiate_login_uri": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "id_token_alg": {
                             "type": "string",
                             "enum": [
@@ -476,6 +482,7 @@
                           "enablement",
                           "redirect_uris",
                           "post_logout_redirect_uris",
+                          "initiate_login_uri",
                           "id_token_alg",
                           "created_at"
                         ],
@@ -590,6 +597,10 @@
                       "Ed25519",
                       "RS256"
                     ]
+                  },
+                  "initiate_login_uri": {
+                    "type": "string",
+                    "description": "an absolute https URI of at most 2000 printable ASCII characters in canonical form, with no fragment, userinfo, '*' wildcard, localhost host (nor *.localhost, with or without a trailing dot), or iss, login_hint, target_link_uri query parameter"
                   }
                 },
                 "required": [
@@ -2536,6 +2547,105 @@
                   "required": [
                     "client_id",
                     "post_logout_redirect_uris"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "default": {
+            "description": "An RFC 9457 problem; branch on `type`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/clients/{id}/initiate-login-uri": {
+      "put": {
+        "operationId": "client_set_initiate_login_uri",
+        "x-operation-names": [
+          "client_set_initiate_login_uri"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "initiate_login_uri": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "an absolute https URI of at most 2000 printable ASCII characters in canonical form, with no fragment, userinfo, '*' wildcard, localhost host (nor *.localhost, with or without a trailing dot), or iss, login_hint, target_link_uri query parameter"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "initiate_login_uri"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "client_id": {
+                      "type": "string"
+                    },
+                    "initiate_login_uri": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "client_id",
+                    "initiate_login_uri"
                   ],
                   "additionalProperties": false
                 }
