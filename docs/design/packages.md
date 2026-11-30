@@ -30,7 +30,7 @@ Nov 13, 2026 · @Shinra Yamakawa
 | 置き場所 | 置くもの | 置かないもの |
 | --- | --- | --- |
 | `packages/<規格の名前>`（種類 `standard`） | 標準規格の実装 | IdP の方針、プラットフォームに固有のコード |
-| `packages/<関心の名前>`（種類 `domain`） | 2 つ以上のアプリが使う IdP 固有の関心（`@idp/audit`、`@idp/clients`、`@idp/hosting`、`@idp/identifiers`、`@idp/issuer`、`@idp/passkeys`、`@idp/problems`）と、インフラのパッケージが実装するポート（`@idp/db` の `Database`） | 1 つのアプリだけが使うユースケースと規則、フレームワーク、プラットフォーム |
+| `packages/<関心の名前>`（種類 `domain`） | 2 つ以上のアプリが使う IdP 固有の関心（`@idp/audit`、`@idp/clients`、`@idp/hosting`、`@idp/identifiers`、`@idp/issuer`、`@idp/passkeys`、`@idp/problems`、招待による登録で追加する `@idp/users`（[招待による登録](invitations.md)参照））と、インフラのパッケージが実装するポート（`@idp/db` の `Database`） | 1 つのアプリだけが使うユースケースと規則、フレームワーク、プラットフォーム |
 | `packages/cloudflare`（種類 `infra`） | Cloudflare の上でだけ意味を持つインフラ：ドメインのポートの実装（型の変換とエラーの包み直しだけ）と、Workers の値を読む関数 | ドメインのロジック（SQL 文、結果の解釈、方針） |
 | `apps/<名前>/src/domain/` | その Worker だけが使うユースケースと規則。ポートを引数で受け取り、フレームワークなしでテストできる | HTTP、Hono、`cloudflare:*`、`@idp/cloudflare`、アプリの HTTP の層 |
 | `apps/<名前>/src/`（`domain/` の外） | HTTP の層と合成：ルーティング、要求と応答の変換、`@idp/cloudflare` の実装を `domain/` とポートにつなぐ配線 | ドメインの規則 |
