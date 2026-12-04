@@ -47,13 +47,13 @@ gh auth status -h github.com >/dev/null 2>&1 || fail "gh is not authenticated to
 
 repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 case "$repository" in
-  OJILab-dev/template-cf-stack)
+  ojilab-cloud/template-cf-stack)
     fail "run this script in a repository generated from the template"
     ;;
-  OJILab-dev/*)
+  ojilab-cloud/*)
     ;;
   *)
-    fail "repository must belong to OJILab-dev: $repository"
+    fail "repository must belong to ojilab-cloud: $repository"
     ;;
 esac
 

@@ -34,7 +34,7 @@ break-glass credentialはEnvironmentへ登録せず、通常のCDから到達で
 
 ```text
 1Password Environment: cloudflare-zero-trust-prod
-GitHub repository: OJILab-dev/cloudflare-zero-trust
+GitHub repository: ojilab-cloud/cloudflare-zero-trust
 GitHub Environment: production
 ```
 
