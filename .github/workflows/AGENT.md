@@ -54,7 +54,7 @@ jobs:
 ```
 
 Bot ID は secret ではなく、Shisho Cloud の bot を識別する公開値です。
-`OJILab-dev` では `BT01M0MFTWGD1BQ2CKEPG92G53Y3` を workflow に直接記述します。
+`ojilab-cloud` では `BT01M0MFTWGD1BQ2CKEPG92G53Y3` を workflow に直接記述します。
 GitHub Free では private repository から Organization variable を参照できないため、`${{ vars.SHISHO_CICD_SENSOR_BOT_ID }}` へ置き換えてはいけません。
 Bot ID を repository secret や repository variable として複製する必要もありません。
 
